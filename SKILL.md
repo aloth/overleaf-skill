@@ -4,7 +4,7 @@ description: Sync and manage Overleaf LaTeX projects from the command line. Pull
 license: MIT
 metadata:
   author: aloth
-  version: "1.3"
+  version: "1.2.1"
   cli: olcli
   install: brew tap aloth/tap && brew install olcli
 ---
