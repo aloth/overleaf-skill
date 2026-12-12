@@ -1,51 +1,72 @@
-# Overleaf API Reference
+# Overleaf API & Configuration Reference
 
-## Authentication
+Reference details for AI agents and scripts using `olcli` (v1.x, requires Node.js 22+).
 
-olcli uses session cookie authentication via `overleaf_session2`. `olcli auth --browser` signs in through a browser window and stores the cookie; the steps below are only needed without a display.
+## Authentication & Credential Precedence
 
-### Getting the cookie by hand
+`olcli` checks credentials in this exact order:
 
-1. Open browser DevTools (F12)
-2. Go to Application → Cookies → www.overleaf.com
-3. Copy the value of `overleaf_session2`
+1. `OVERLEAF_SESSION` environment variable (cookie value)
+2. `.olauth` file in the current directory (written by `olcli auth --save-local`)
+3. Global config file:
+   - macOS: `~/Library/Preferences/olcli-nodejs/config.json`
+   - Linux: `~/.config/olcli-nodejs/config.json`
 
-The cookie is a URL-encoded signed session, starting with `s%3A`.
+Preferred sign-in commands:
 
-### Cookie storage
+- Interactive browser login (supports SSO, Google, ORCID, 2FA): `olcli auth --browser`
+- Cookie prompt (hidden input, avoids shell history): `olcli auth --cookie`
+- Pipe cookie via stdin (for scripts/containers): `printf '%s' "$COOKIE" | olcli auth --cookie -`
+- Verify active session: `olcli auth status` (exits `0` when valid, `4` when not signed in or expired)
 
-Credentials are checked in order:
-1. `OVERLEAF_SESSION` environment variable
-2. `.olauth` file in current directory
-3. Global config: `~/.config/olcli-nodejs/config.json`
+## Self-Hosted Overleaf (Community Edition)
 
-## Project sync metadata
+Set the instance URL and cookie name once (or pass `--base-url` / `--cookie-name` per command, or set `OVERLEAF_BASE_URL` / `OVERLEAF_COOKIE_NAME`):
 
-When you `pull` a project, olcli creates `.olcli.json`:
-
-```json
-{
-  "projectId": "64a1b2c3d4e5f6789abcdef0",
-  "projectName": "My Paper",
-  "lastPull": 1706868000000
-}
+```bash
+olcli config set-url https://latex.example.org
+olcli config set-cookie-name overleaf.sid   # or sharelatex.sid on older instances
+olcli auth --browser
 ```
 
-This enables auto-detection for subsequent commands.
+## Exit Codes
 
-## Compile outputs
+| Code | Meaning |
+|------|---------|
+| `0` | Success (or no differences for `olcli diff --exit-code`) |
+| `1` | Runtime, network, compile, or differences found (`diff --exit-code`) |
+| `2` | Usage error (bad flags, missing arguments) |
+| `3` | Resource or entity not found |
+| `4` | Not signed in or expired session |
+| `5` | Conflict (for example concurrent coauthor edit during OT edit/push) |
 
-The `output` command downloads files from the compile endpoint:
+Run `olcli help exit-codes` for the full contract.
+
+## Project Sync Metadata
+
+When you `pull` a project, `olcli` writes `.olcli.json` (project ID, name, remote paths) and `.olcli-base/` (last-synced text snapshots for 3-way merge during `push --ot` / `sync --ot`). Running commands inside a pulled directory auto-detects the project without passing a name or ID.
+
+## Compile Outputs
+
+`olcli output <type>` downloads build artifacts from Overleaf's compiler:
 
 | Type | Description |
 |------|-------------|
-| `bbl` | Bibliography output (for arXiv) |
-| `log` | LaTeX compilation log |
-| `aux` | Auxiliary file |
-| `blg` | BibTeX log |
+| `bbl` | Compiled bibliography (required by arXiv instead of `.bib`) |
+| `log` | Full LaTeX compilation log |
+| `aux` | Auxiliary references/labels file |
+| `blg` | BibTeX / Biber log |
 | `pdf` | Compiled PDF |
-| `out` | Hyperref output |
+| `out` | Hyperref bookmarks/outline |
 
-## Rate limiting
+## Environment Variables & Proxies
 
-Overleaf has rate limits. olcli spaces requests automatically, but if you hit 429 errors, wait a few seconds.
+- `HTTPS_PROXY`, `HTTP_PROXY`, `ALL_PROXY`, `NO_PROXY` (lower-case names take precedence): supported natively for all requests; loopback addresses are always direct.
+- `OLCLI_OT_PUSH=1` / `OLCLI_OT_TRACK=1`: enable collaborative OT edits (and tracked suggestions) in `git-remote-overleaf`.
+- `OLCLI_CONCURRENCY`: parallel document fetch concurrency (`1` to `8`, default `4`).
+- `OLCLI_MCP_UNCONFIRMED_WRITES=1`: opt out of MCP write-confirmation dialogs (off by default).
+- `NO_COLOR=1`: disable ANSI colors.
+
+## Rate Limiting
+
+Overleaf enforces rate limits on rapid requests. `olcli` automatically backs off and retries idempotent requests on HTTP `429` using `Retry-After`.

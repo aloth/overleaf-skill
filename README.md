@@ -1,84 +1,71 @@
 # Overleaf Skill
 
+[![skills.sh](https://img.shields.io/badge/skills.sh-aloth%2Foverleaf--skill-blue)](https://www.skills.sh/aloth/overleaf-skill)
 [![npm version](https://img.shields.io/npm/v/@aloth/olcli.svg)](https://www.npmjs.com/package/@aloth/olcli)
 [![Homebrew](https://img.shields.io/badge/homebrew-aloth%2Ftap-orange)](https://github.com/aloth/homebrew-tap)
-[![AgentSkills](https://img.shields.io/badge/AgentSkills-compatible-blue)](https://agentskills.io)
+[![MCP Registry](https://img.shields.io/badge/MCP-Official%20Registry-brightgreen)](https://github.com/aloth/olcli/blob/main/docs/MCP.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-An [Agent Skill](https://agentskills.io) for managing Overleaf LaTeX projects.
+An [Agent Skill](https://agentskills.io) and workflow guide for connecting AI assistants (**Claude Code**, **OpenAI Codex**, **Cursor**, **Windsurf**, **OpenClaw**) to **Overleaf** LaTeX projects.
+
+Powered by **[aloth/olcli](https://github.com/aloth/olcli)** (MIT licensed) - CLI, native Git remote helper, MCP server with write confirmation, and TypeScript library. Works on the **free Overleaf plan** and on **self-hosted Overleaf Community Edition** while your coauthors keep using the Overleaf web editor.
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/aloth/olcli/main/screenshots/demo.gif" alt="olcli demo" width="600">
 </p>
 
-## What it does
+## Install (Pick Your Client)
 
-- Pull Overleaf projects to work locally
-- Push local changes back to Overleaf
-- Compile PDFs and download them
-- Download `.bbl` files for arXiv submissions
-- Bidirectional sync with conflict detection
-- Diff against Overleaf, and a marked-up latexdiff PDF of your revision
-- Use Overleaf as a git remote, also on the free plan
-- Upload figures and assets to projects
+| Client / Ecosystem | Command |
+|---|---|
+| **AgentSkills / OpenClaw** | `npx skills add aloth/overleaf-skill` |
+| **Claude Code (MCP)** | `claude mcp add overleaf -- npx -y --package @aloth/olcli olcli-mcp` |
+| **Codex CLI (MCP)** | `codex mcp add overleaf -- npx -y --package @aloth/olcli olcli-mcp` |
+| **CLI via Homebrew (macOS/Linux)** | `brew install aloth/tap/olcli` |
+| **CLI via npm (Node 22+)** | `npm install -g @aloth/olcli` |
 
-## Installation
+> Looking for native `.claude-plugin/`, `.cursor-plugin/`, and `.codex-plugin/` manifests or full MCP client configs (Claude Desktop, Cursor, Windsurf)? See [aloth/olcli](https://github.com/aloth/olcli) and [docs/MCP.md](https://github.com/aloth/olcli/blob/main/docs/MCP.md).
 
-### For agents (via skills CLI)
+## What You Can Ask Your AI Agent
 
-```bash
-npx skills add aloth/overleaf-skill
-```
+Once installed and signed in (`olcli auth --browser` or `OVERLEAF_SESSION`), you can ask your assistant things like:
 
-### CLI tool only
+- *"List my Overleaf projects and show the recent edit history on my conference paper."*
+- *"Pull my paper, diff my local edits against Overleaf, and build a marked-up latexdiff PDF for my coauthors."*
+- *"Apply a surgical real-time OT edit to `sections/results.tex` without overwriting coauthor changes."*
+- *"Check open review comments and list pending tracked changes on `main.tex`."*
+- *"Compile the paper on Overleaf and download `main.bbl` and the PDF for arXiv submission."*
 
-**Homebrew (macOS/Linux):**
-```bash
-brew tap aloth/tap && brew install olcli
-```
+Every MCP tool that changes an Overleaf project shows what it will do and waits for your confirmation before writing.
 
-**npm (all platforms):**
-```bash
-npm install -g @aloth/olcli
-```
+## What's Inside This Repository
 
-## Quick start
+- **[`SKILL.md`](SKILL.md)** - Canonical Agent Skill instructions (synced automatically from [aloth/olcli](https://github.com/aloth/olcli) releases).
+- **[`references/WORKFLOWS.md`](references/WORKFLOWS.md)** - Practical agent playbooks: safe coauthor editing, compile-fix loops, arXiv packaging, and proxy/timeout troubleshooting.
+- **[`references/API.md`](references/API.md)** - Credential precedence, exit codes, compile outputs, and self-hosted configuration reference.
+- **[`scripts/install.sh`](scripts/install.sh)** - Helper script to install `olcli` via Homebrew or npm (checking for Node 22+).
 
-```bash
-olcli auth --browser                   # One-time setup
-olcli list                             # See all projects
-olcli pull "My Paper"                  # Download project
-cd My_Paper && vim main.tex            # Edit locally
-olcli sync                             # Push changes
-olcli pdf                              # Download PDF
-olcli output bbl                       # Get .bbl for arXiv
-```
-
-## arXiv Submission Workflow
-
-Complete workflow for submitting to arXiv:
+## Quick Start (CLI)
 
 ```bash
-# 1. Pull and compile your paper
-olcli pull "My Paper"
-cd My_Paper
-olcli pdf
-
-# 2. Download .bbl (required by arXiv instead of .bib)
-olcli output bbl -o main.bbl
-
-# 3. Package for arXiv: .tex files + .bbl + figures
-zip arxiv-submission.zip *.tex main.bbl figures/*
-
-# 4. Upload to arxiv.org
+olcli auth --browser                   # One-time sign-in (works with SSO / 2FA)
+olcli auth status                      # Verify account and credential source (exits 4 if signed out)
+olcli list                             # List Overleaf projects
+olcli pull "My Paper"                  # Pull project locally
+cd My_Paper && olcli diff              # Compare local changes against live Overleaf
+olcli sync --ot                        # Sync changes using real-time collaborative OT edits
+olcli pdf -o paper.pdf                 # Compile on Overleaf and download PDF
+olcli output bbl -o main.bbl           # Download compiled .bbl for arXiv
 ```
 
 ## Links
 
-- [olcli on GitHub](https://github.com/aloth/olcli)
-- [olcli on npm](https://www.npmjs.com/package/@aloth/olcli)
-- [Homebrew tap](https://github.com/aloth/homebrew-tap)
-- [Agent Skills specification](https://agentskills.io/specification)
+- **[Project Website (olcli)](https://aloth.github.io/olcli/)**
+- **[olcli on GitHub](https://github.com/aloth/olcli)** (source, MCP server, plugins, issue tracker)
+- **[olcli MCP Documentation](https://github.com/aloth/olcli/blob/main/docs/MCP.md)**
+- **[olcli on npm](https://www.npmjs.com/package/@aloth/olcli)**
+- **[Homebrew Tap](https://github.com/aloth/homebrew-tap)**
+- **[AgentSkills Directory](https://www.skills.sh/aloth/overleaf-skill)**
 
 ## License
 

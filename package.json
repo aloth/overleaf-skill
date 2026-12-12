@@ -1,9 +1,10 @@
 {
   "name": "@aloth/overleaf-skill",
-  "version": "1.2.0",
-  "description": "Agent skill for managing Overleaf LaTeX projects via olcli",
+  "version": "1.2.1",
+  "description": "Overleaf Agent Skill & MCP workflow guide for Claude Code, Codex, Cursor, and OpenClaw via olcli",
   "keywords": [
     "overleaf",
+    "overleaf-mcp",
     "latex",
     "cli",
     "arxiv",
@@ -12,10 +13,16 @@
     "agentskills",
     "ai-agent",
     "mcp",
+    "mcp-server",
+    "model-context-protocol",
+    "claude-code",
+    "cursor",
+    "codex",
+    "openclaw",
     "latex-editor",
     "tex"
   ],
-  "homepage": "https://github.com/aloth/overleaf-skill#readme",
+  "homepage": "https://aloth.github.io/olcli/",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/aloth/overleaf-skill.git"

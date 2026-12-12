@@ -1,0 +1,95 @@
+name: Sync SKILL.md from olcli releases
+
+on:
+  schedule:
+    # Check daily at 04:15 UTC for new aloth/olcli releases
+    - cron: '15 4 * * *'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Optional olcli release tag to sync (defaults to latest release)'
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-olcli-skill
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch latest olcli release and sync SKILL.md
+        id: sync
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          if [ -n "$INPUT_TAG" ]; then
+            TAG="$INPUT_TAG"
+            REL_JSON=$(gh api "repos/aloth/olcli/releases/tags/${TAG}")
+          else
+            REL_JSON=$(gh api "repos/aloth/olcli/releases/latest")
+            TAG=$(printf '%s' "$REL_JSON" | jq -r '.tag_name')
+          fi
+
+          VERSION="${TAG#v}"
+          PUB_DATE=$(printf '%s' "$REL_JSON" | jq -r '.published_at // empty' | cut -c1-10)
+          if [ -z "$PUB_DATE" ]; then
+            PUB_DATE=$(date -u +%Y-%m-%d)
+          fi
+
+          echo "Target olcli release: ${TAG} (version ${VERSION}, date ${PUB_DATE})"
+
+          # Fetch canonical SKILL.md from the tagged release
+          curl -fsSL "https://raw.githubusercontent.com/aloth/olcli/${TAG}/SKILL.md" -o SKILL.md.new
+
+          # Sanity checks: non-empty, YAML frontmatter present, mentions olcli
+          test -s SKILL.md.new
+          head -n 1 SKILL.md.new | grep -q '^---$'
+          grep -q 'name: overleaf' SKILL.md.new
+          grep -q 'olcli' SKILL.md.new
+          mv SKILL.md.new SKILL.md
+
+          # Update package.json and CITATION.cff version/date
+          python3 - "$VERSION" "$PUB_DATE" <<'PY'
+          import json, pathlib, re, sys
+          version, pub_date = sys.argv[1], sys.argv[2]
+
+          pkg_p = pathlib.Path("package.json")
+          pkg = json.loads(pkg_p.read_text(encoding="utf-8"))
+          pkg["version"] = version
+          pkg_p.write_text(json.dumps(pkg, indent=2) + "\n", encoding="utf-8")
+
+          cff_p = pathlib.Path("CITATION.cff")
+          cff = cff_p.read_text(encoding="utf-8")
+          cff = re.sub(r'^version:\s*"[^"]+"', f'version: "{version}"', cff, count=1, flags=re.M)
+          cff = re.sub(r'^date-released:\s*"[^"]+"', f'date-released: "{pub_date}"', cff, count=1, flags=re.M)
+          cff_p.write_text(cff, encoding="utf-8")
+          PY
+
+          if git diff --quiet -- SKILL.md package.json CITATION.cff; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "Already in sync with olcli ${TAG}."
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+            echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+            git diff --stat
+          fi
+
+      - name: Commit and push synced skill
+        if: steps.sync.outputs.changed == 'true'
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add SKILL.md package.json CITATION.cff
+          git commit -m "Sync SKILL.md with olcli ${{ steps.sync.outputs.tag }}"
+          git push origin HEAD:main

@@ -6,18 +6,20 @@ authors:
   - family-names: Loth
     given-names: Alexander
     orcid: "https://orcid.org/0009-0003-9327-6865"
-version: "1.2"
-date-released: "2026-11-07"
+version: "1.2.1"
+date-released: "2026-12-12"
 license: MIT
 repository-code: "https://github.com/aloth/overleaf-skill"
-url: "https://github.com/aloth/overleaf-skill"
+url: "https://aloth.github.io/olcli/"
 abstract: >
-  An Agent Skill that lets AI assistants work with Overleaf projects: pull and push
-  files, compile PDFs, download .bbl files for arXiv submission and sync bidirectionally
-  with conflict detection. Wraps the olcli command-line interface.
+  An Agent Skill and workflow guide for connecting AI assistants (Claude Code,
+  OpenAI Codex, Cursor, Windsurf, OpenClaw) to Overleaf LaTeX projects via olcli:
+  pull, push, sync, real-time OT edits, compile PDFs, download .bbl files for arXiv,
+  and use Overleaf as a git remote or MCP server.
 keywords:
   - Overleaf
   - LaTeX
   - agent skills
+  - model-context-protocol
   - academic writing
   - AI assistants
