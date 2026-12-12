@@ -1,4 +1,4 @@
-name: Sync SKILL.md from olcli releases
+name: Sync SKILL.md and Releases from olcli
 
 on:
   schedule:
@@ -24,7 +24,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Fetch latest olcli release and sync SKILL.md
+      - name: Fetch latest olcli release and sync files
         id: sync
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -44,6 +44,9 @@ jobs:
           if [ -z "$PUB_DATE" ]; then
             PUB_DATE=$(date -u +%Y-%m-%d)
           fi
+          REL_TITLE=$(printf '%s' "$REL_JSON" | jq -r '.name // .tag_name')
+          REL_URL=$(printf '%s' "$REL_JSON" | jq -r '.html_url')
+          printf '%s' "$REL_JSON" | jq -r '.body // ""' > /tmp/olcli-release-body.md
 
           echo "Target olcli release: ${TAG} (version ${VERSION}, date ${PUB_DATE})"
 
@@ -57,10 +60,19 @@ jobs:
           grep -q 'olcli' SKILL.md.new
           mv SKILL.md.new SKILL.md
 
-          # Update package.json and CITATION.cff version/date
-          python3 - "$VERSION" "$PUB_DATE" <<'PY'
+          # Keep metadata.version in SKILL.md, package.json, and CITATION.cff aligned with the release
+          python3 - "$VERSION" "$PUB_DATE" "$TAG" "$REL_URL" <<'PY'
           import json, pathlib, re, sys
-          version, pub_date = sys.argv[1], sys.argv[2]
+          version, pub_date, tag, rel_url = sys.argv[1:5]
+
+          skill_p = pathlib.Path("SKILL.md")
+          skill_txt = skill_p.read_text(encoding="utf-8")
+          # Only update version inside the YAML frontmatter block
+          m = re.match(r"^(---\n[\s\S]*?\n---\n)([\s\S]*)$", skill_txt)
+          if m:
+              fm, body = m.group(1), m.group(2)
+              fm_new = re.sub(r'^(\s*version:\s*)"[^"]+"', rf'\1"{version}"', fm, count=1, flags=re.M)
+              skill_p.write_text(fm_new + body, encoding="utf-8")
 
           pkg_p = pathlib.Path("package.json")
           pkg = json.loads(pkg_p.read_text(encoding="utf-8"))
@@ -72,15 +84,30 @@ jobs:
           cff = re.sub(r'^version:\s*"[^"]+"', f'version: "{version}"', cff, count=1, flags=re.M)
           cff = re.sub(r'^date-released:\s*"[^"]+"', f'date-released: "{pub_date}"', cff, count=1, flags=re.M)
           cff_p.write_text(cff, encoding="utf-8")
+
+          upstream_body = pathlib.Path("/tmp/olcli-release-body.md").read_text(encoding="utf-8").strip()
+          notes_lines = [
+              f"- Synced `SKILL.md`, `package.json`, and `CITATION.cff` with [olcli {tag}]({rel_url}).",
+              "- Install or update the skill with `npx skills add aloth/overleaf-skill` and the CLI with `brew upgrade aloth/tap/olcli` or `npm install -g @aloth/olcli`.",
+          ]
+          if upstream_body:
+              notes_lines.extend(["", f"### Upstream olcli {tag} highlights", "", upstream_body])
+          pathlib.Path("/tmp/skill-release-notes.md").write_text("\n".join(notes_lines) + "\n", encoding="utf-8")
           PY
+
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          {
+            echo "title<<EOF_TITLE"
+            printf '%s\n' "$REL_TITLE"
+            echo "EOF_TITLE"
+          } >> "$GITHUB_OUTPUT"
 
           if git diff --quiet -- SKILL.md package.json CITATION.cff; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
-            echo "Already in sync with olcli ${TAG}."
+            echo "Files already in sync with olcli ${TAG}."
           else
             echo "changed=true" >> "$GITHUB_OUTPUT"
-            echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
-            echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
             git diff --stat
           fi
 
@@ -93,3 +120,20 @@ jobs:
           git add SKILL.md package.json CITATION.cff
           git commit -m "Sync SKILL.md with olcli ${{ steps.sync.outputs.tag }}"
           git push origin HEAD:main
+
+      - name: Create matching GitHub release if missing
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.sync.outputs.tag }}
+          TITLE: ${{ steps.sync.outputs.title }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release ${TAG} already exists; skipping."
+            exit 0
+          fi
+          gh release create "$TAG" \
+            --target main \
+            --title "$TITLE" \
+            --notes-file /tmp/skill-release-notes.md
+          echo "Created release ${TAG}."
