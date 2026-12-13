@@ -115,15 +115,15 @@ jobs:
         if: steps.sync.outputs.changed == 'true'
         run: |
           set -euo pipefail
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config user.name "Alexander Loth"
+          git config user.email "home@alexloth.com"
           git add SKILL.md package.json CITATION.cff
           git commit -m "Sync SKILL.md with olcli ${{ steps.sync.outputs.tag }}"
           git push origin HEAD:main
 
       - name: Create matching GitHub release if missing
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
           TAG: ${{ steps.sync.outputs.tag }}
           TITLE: ${{ steps.sync.outputs.title }}
         run: |
