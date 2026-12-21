@@ -6,8 +6,8 @@ authors:
   - family-names: Loth
     given-names: Alexander
     orcid: "https://orcid.org/0009-0003-9327-6865"
-version: "1.3.0"
-date-released: "2026-12-13"
+version: "1.4.0"
+date-released: "2026-12-21"
 license: MIT
 repository-code: "https://github.com/aloth/overleaf-skill"
 url: "https://aloth.github.io/olcli/"
